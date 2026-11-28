@@ -10,7 +10,7 @@ Reasons for a change are given only where a pull request, commit, or code commen
 states them. Bulk model and training-statistic additions are summarised as counts.
 Dates are GitHub release dates, or tag dates for tags without a release.
 
-## [Unreleased]
+## [2.2.14] - 2026-11-28
 
 ### Added
 - Loaders: `imagenet16-120` (NAS-Bench-201 ImageNet16-120; downloads checksum-pinned
