@@ -208,10 +208,8 @@ design and scientific decisions, and take full responsibility for the work.
 
 # Acknowledgements
 
-We thank the many contributors to the LEMUR framework. Waleed
-Khalid, Roman Kochnev, Akashdeep Singh, Sai Revanth Mulukuledu, Chandini
-Vysyaraju, Raghuvir Duvvuri, Arash Torabi Goodarzi, and Muhammad A. Hussain
-contributed to the software implementation. This work was partially
+We thank the many contributors to the LEMUR framework. Waleed Khalid, Roman Kochnev, Faraz Kayani, Akashdeep Singh, Sai Revanth Mulukuledu, 
+Chandini Vysyaraju, Raghuvir Duvvuri, Arash Torabi Goodarzi, and Muhammad A. Hussain contributed to the software implementation. This work was partially
 supported by the Alexander von Humboldt Foundation, which had no role in designing the software or preparing this manuscript. The authors
 declare no competing interests.
 

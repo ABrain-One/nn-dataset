@@ -2,11 +2,11 @@ name: Draft PDF
 on:
   push:
     paths:
-      - paper/**
+      - doc/joss-paper/**
       - .github/workflows/draft-pdf.yml
   pull_request:
     paths:
-      - paper/**
+      - doc/joss-paper/**
       - .github/workflows/draft-pdf.yml
   workflow_dispatch:
 
@@ -32,10 +32,10 @@ jobs:
         uses: openjournals/openjournals-draft-action@af22ceb4b8f9eff6b3a13c05747ccc2f573cf2e6
         with:
           journal: joss
-          paper-path: paper/paper.md
+          paper-path: doc/joss-paper/paper.md
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
           name: paper
-          path: paper/paper.pdf
+          path: doc/joss-paper/paper.pdf
           if-no-files-found: error
