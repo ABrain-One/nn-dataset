@@ -6,11 +6,20 @@ replaces torch DataLoader by GpuCachedLoader when the dataset is eligible:
 
   1. the base dataset holds its raw images in one array/tensor (.data) of dtype uint8 with a fixed shape,
      and its labels in .targets or .labels (torch Subset wrappers are resolved to indices);
-  2. the transform is a torchvision Compose made only of GPU-expressible steps
-     (Resize, CenterCrop, Pad, RandomCrop, RandomHorizontalFlip, RandomVerticalFlip, ToTensor, Normalize);
+  2. the transform runs on a batched uint8 GPU tensor and gives the same output shape and dtype as the
+     CPU pipeline; this is checked on a few real samples before the cache is used (dry run);
   3. the raw uint8 data fits a VRAM budget (default 25% of free memory); train and test splits are counted
      together, and the same raw array is uploaded only once per process (train/val share CIFAR's train array);
-  4. no custom collate_fn.
+  4. no custom collate_fn and no target_transform.
+
+How each transform step is applied to a batch:
+  - FAST: hand-written batched kernels with a fresh random draw per sample (RandomCrop, horizontal/vertical flip);
+  - deterministic steps (Resize, CenterCrop, Pad, Normalize, Grayscale, ToTensor, ...): whole batch at once;
+  - every other step, i.e. any random/augmentation transform (RandomRotation, ColorJitter, RandomResizedCrop,
+    RandomErasing, AutoAugment, ... and future ones): generic fallback that calls the transform itself on
+    chunks of NN_GPU_CACHE_CHUNK samples (default 8), so there is one random draw per chunk. Set
+    NN_GPU_CACHE_CHUNK=1 for exact per-sample randomness. Unknown steps are treated as random, so a new
+    augmentation can never share one draw across a whole batch.
 
 Everything else keeps the standard DataLoader. Each decision is printed with the reason and the bytes.
 Switch: environment variable NN_GPU_CACHE=1 (default off, so behaviour is unchanged unless asked for).
@@ -21,15 +30,23 @@ import os
 import numpy as np
 import torch
 import torchvision.transforms as T
+import torchvision.transforms.v2 as T2
 import torchvision.transforms.v2.functional as F
 from torch.utils.data import Subset
 
 ENV_FLAG = 'NN_GPU_CACHE'
 VRAM_FRACTION = float(os.environ.get('NN_GPU_CACHE_VRAM_FRACTION', '0.25'))
 
-_SUPPORTED = (T.Resize, T.CenterCrop, T.Pad, T.RandomCrop, T.RandomHorizontalFlip, T.RandomVerticalFlip,
-              T.ToTensor, T.Normalize)
-_RANDOM = (T.RandomCrop, T.RandomHorizontalFlip, T.RandomVerticalFlip)
+
+def chunk_size():
+    """Samples that share one random draw in the generic fallback (1 = exact per-sample randomness)."""
+    return max(1, int(os.environ.get('NN_GPU_CACHE_CHUNK', '8')))
+
+
+# steps that need no randomness: applied to the whole batch in one call
+_DETERMINISTIC = (T.Resize, T.CenterCrop, T.Pad, T.Normalize, T.Grayscale, T.ConvertImageDtype, T.ToTensor,
+                  T.PILToTensor, T2.Resize, T2.CenterCrop, T2.Pad, T2.Normalize, T2.Grayscale, T2.ToImage,
+                  T2.ToDtype)
 
 # id(raw array) -> (raw array kept alive, uint8 tensor on GPU in N,C,H,W)
 _UPLOADED = {}
@@ -71,21 +88,41 @@ def _nchw_layout(data):
     return None
 
 
+def _to_nchw(data, layout):
+    """uint8 CPU tensor in N,C,H,W from the raw .data array (or a slice of it)."""
+    x = data if isinstance(data, torch.Tensor) else torch.from_numpy(np.ascontiguousarray(data))
+    if layout == 'nhw':
+        x = x.unsqueeze(1)
+    elif layout == 'nhwc':
+        x = x.permute(0, 3, 1, 2)
+    return x.contiguous()
+
+
 def _steps(transform):
     if transform is None:
         return None, 'no transform (raw PIL output)'
-    if not isinstance(transform, T.Compose):
-        transform = T.Compose([transform])
-    for t in transform.transforms:
-        if not isinstance(t, _SUPPORTED):
-            return None, f'transform step {type(t).__name__} is not GPU-expressible'
-        if isinstance(t, T.Pad) and t.padding_mode != 'constant':
-            return None, f'Pad mode {t.padding_mode} not supported'
-        if isinstance(t, T.RandomCrop) and (t.pad_if_needed or t.padding_mode != 'constant'):
-            return None, 'RandomCrop with pad_if_needed/non-constant padding not supported'
-    if not any(isinstance(t, T.ToTensor) for t in transform.transforms):
-        return None, 'transform has no ToTensor'
-    return list(transform.transforms), None
+    if isinstance(transform, (T.Compose, T2.Compose)):
+        return list(transform.transforms), None
+    return [transform], None
+
+
+def _dry_run(plan, n=4):
+    """None if the GPU path works on the first n samples like the CPU pipeline, else the reason it does not."""
+    base, data, steps = plan['base'], plan['data'], plan['steps']
+    picks = list(range(min(n, len(data))))
+    gpu_devices = [plan['device'].index or 0]
+    try:
+        with torch.random.fork_rng(devices=gpu_devices):  # the check must not change the training random stream
+            cpu = [base[i][0] for i in picks]
+            sel = picks if isinstance(data, np.ndarray) else torch.as_tensor(picks)
+            gpu = apply_steps(_to_nchw(data[sel], plan['layout']).to(plan['device']), steps)
+    except Exception as e:  # e.g. a PIL-only Lambda or a step without tensor support
+        return f'transform does not run on GPU tensors ({type(e).__name__}: {str(e)[:80]})'
+    if not all(isinstance(c, torch.Tensor) for c in cpu) or not isinstance(gpu, torch.Tensor):
+        return 'transform output is not a single tensor per sample'
+    if tuple(gpu.shape) != (len(picks),) + tuple(cpu[0].shape) or gpu.dtype != cpu[0].dtype:
+        return f'GPU output {tuple(gpu.shape[1:])} {gpu.dtype} differs from CPU {tuple(cpu[0].shape)} {cpu[0].dtype}'
+    return None
 
 
 def check(ds, device=None):
@@ -124,8 +161,13 @@ def check(ds, device=None):
     budget = VRAM_FRACTION * (free + sum(t.numel() for _, t in _UPLOADED.values()))
     if not already and _PLANNED_BYTES + nbytes > budget:
         return None, f'{nbytes / 2**20:.0f} MB raw does not fit budget {budget / 2**20:.0f} MB'
-    return dict(base=base, data=data, idx=idx, layout=layout, labels=y, steps=steps, device=device,
-                nbytes=nbytes), f'ok, {nbytes / 2**20:.1f} MB raw uint8' + (' (already on GPU)' if already else '')
+    plan = dict(base=base, data=data, idx=idx, layout=layout, labels=y, steps=steps, device=device, nbytes=nbytes)
+    why = _dry_run(plan)
+    if why is not None:
+        return None, why
+    generic = [type(t).__name__ for t in steps if type(t) not in _FAST and type(t) not in _DETERMINISTIC]
+    return plan, (f'ok, {nbytes / 2**20:.1f} MB raw uint8' + (' (already on GPU)' if already else '') +
+                  (f'; chunked random steps (chunk {chunk_size()}): {", ".join(generic)}' if generic else ''))
 
 
 def _upload(plan):
@@ -133,26 +175,16 @@ def _upload(plan):
     data = plan['data']
     key = id(data)
     if key not in _UPLOADED:
-        x = data if isinstance(data, torch.Tensor) else torch.from_numpy(np.ascontiguousarray(data))
-        if plan['layout'] == 'nhw':
-            x = x.unsqueeze(1)
-        elif plan['layout'] == 'nhwc':
-            x = x.permute(0, 3, 1, 2)
-        _UPLOADED[key] = (data, x.contiguous().to(plan['device'], non_blocking=True))
+        _UPLOADED[key] = (data, _to_nchw(data, plan['layout']).to(plan['device'], non_blocking=True))
         _PLANNED_BYTES += plan['nbytes']
     return _UPLOADED[key][1]
 
 
-def _pad_amounts(padding):
-    """torchvision padding -> (left, top, right, bottom)."""
-    if isinstance(padding, int):
-        return padding, padding, padding, padding
-    padding = list(padding)
-    if len(padding) == 1:
-        return padding * 4
-    if len(padding) == 2:
-        return padding[0], padding[1], padding[0], padding[1]
-    return tuple(padding)
+def _pad_args(t):
+    """torchvision Pad/RandomCrop padding, fill and mode as accepted by v2 F.pad on tensors (incl. tuple fill)."""
+    padding = [t.padding] if isinstance(t.padding, int) else list(t.padding)
+    fill = (list(t.fill) if isinstance(t.fill, (tuple, list)) else t.fill) if t.padding_mode == 'constant' else None
+    return padding, fill, t.padding_mode
 
 
 def _random_crop(x, size, generator=None):
@@ -175,29 +207,51 @@ def _flip(x, p, dim, generator=None):
     return torch.where(m[:, None, None, None], x.flip(dim), x)
 
 
-def apply_steps(x, steps, generator=None):
+def _fast_random_crop(t, x, generator):
+    if t.pad_if_needed:
+        return None  # rare option: handled by the generic chunked fallback
+    if t.padding is not None:
+        padding, fill, mode = _pad_args(t)
+        x = F.pad(x, padding, fill=fill, padding_mode=mode)
+    return _random_crop(x, t.size, generator)
+
+
+# random steps with a hand-written batched kernel: exact per-sample randomness at full speed.
+# A kernel may return None to hand the step to the generic fallback. Add more here when measurement shows a gain.
+_FAST = {
+    T.RandomCrop: _fast_random_crop,
+    T.RandomHorizontalFlip: lambda t, x, g: _flip(x, t.p, -1, g),
+    T.RandomVerticalFlip: lambda t, x, g: _flip(x, t.p, -2, g),
+}
+
+
+def _deterministic(t, x):
+    if isinstance(t, (T.ToTensor, T.PILToTensor)):  # these only accept PIL/ndarray; on a uint8 batch:
+        return x.float().div_(255.0) if isinstance(t, T.ToTensor) and x.dtype == torch.uint8 else x
+    if isinstance(t, T.Resize):  # antialias like PIL, so GPU and CPU results agree
+        return F.resize(x, t.size, interpolation=t.interpolation, max_size=t.max_size, antialias=True)
+    if isinstance(t, T.Pad):  # v1 Pad rejects tuple fill on tensors; v2 F.pad accepts it
+        padding, fill, mode = _pad_args(t)
+        return F.pad(x, padding, fill=fill, padding_mode=mode)
+    if isinstance(t, T.Normalize):
+        mean = torch.as_tensor(t.mean, device=x.device, dtype=x.dtype).view(1, -1, 1, 1)
+        std = torch.as_tensor(t.std, device=x.device, dtype=x.dtype).view(1, -1, 1, 1)
+        return (x - mean) / std
+    return t(x)
+
+
+def apply_steps(x, steps, generator=None, chunk=None):
     """Run the torchvision steps on a uint8 B,C,H,W batch on the GPU; returns the model input."""
+    chunk = chunk_size() if chunk is None else max(1, int(chunk))
     for t in steps:
-        if isinstance(t, T.Resize):
-            x = F.resize(x, t.size, interpolation=t.interpolation, max_size=t.max_size, antialias=True)
-        elif isinstance(t, T.CenterCrop):
-            x = F.center_crop(x, list(t.size))
-        elif isinstance(t, T.Pad):
-            x = F.pad(x, list(_pad_amounts(t.padding)), fill=t.fill)
-        elif isinstance(t, T.RandomCrop):
-            if t.padding is not None:
-                x = F.pad(x, list(_pad_amounts(t.padding)), fill=t.fill)
-            x = _random_crop(x, t.size, generator)
-        elif isinstance(t, T.RandomHorizontalFlip):
-            x = _flip(x, t.p, -1, generator)
-        elif isinstance(t, T.RandomVerticalFlip):
-            x = _flip(x, t.p, -2, generator)
-        elif isinstance(t, T.ToTensor):
-            x = x.float().div_(255.0) if x.dtype == torch.uint8 else x.float()
-        elif isinstance(t, T.Normalize):
-            mean = torch.as_tensor(t.mean, device=x.device, dtype=x.dtype).view(1, -1, 1, 1)
-            std = torch.as_tensor(t.std, device=x.device, dtype=x.dtype).view(1, -1, 1, 1)
-            x = (x - mean) / std
+        fast = _FAST.get(type(t))
+        out = fast(t, x, generator) if fast is not None else None
+        if out is not None:
+            x = out
+        elif type(t) in _DETERMINISTIC:  # exact type: a subclass might add randomness
+            x = _deterministic(t, x)
+        else:  # generic fallback for any random step: a fresh draw per chunk of samples
+            x = torch.cat([t(c) for c in x.split(chunk)])
     return x
 
 
