@@ -341,19 +341,19 @@ If recently added dependencies are missing in the <a href='https://hub.docker.co
 
 If you find the LEMUR Neural Network Dataset to be useful for your research, please consider citing our articles <a target='_blank' href='https://arxiv.org/pdf/2504.10552'>NN Dataset</a> and <a target='_blank' href='https://openaccess.thecvf.com/content/CVPR2026W/CVPR-NAS26/papers/Uzun_LEMUR_2_Unlocking_Neural_Network_Diversity_for_AI_CVPRW_2026_paper.pdf'>LEMUR 2</a>:
 ```bibtex
-@article{ABrain.NN-Dataset,
-  title={LEMUR Neural Network Dataset: Towards Seamless AutoML},
-  author={Goodarzi, Arash Torabi and Kochnev, Roman and Khalid, Waleed and Qin, Furui and Uzun, Tolgay Atinc and Dhameliya, Yashkumar Sanjaybhai and Kathiriya, Yash Kanubhai and Bentyn, Zofia Antonina and Ignatov, Dmitry and Timofte, Radu},
-  journal={arXiv preprint arXiv:2504.10552},
-  year={2025}
-}
-
 @InProceedings{ABrain.LEMUR2,
 	title={{LEMUR} 2: Unlocking Neural Network Diversity for {AI}},
 	 author={Uzun, Tolgay Atinc and Khalid, Waleed and Din, Saif U and Mulukuledu, Sai Revanth and Singh, Akashdeep and Vysyaraju, Chandini and Duvvuri, Raghuvir and Goyal, Avi and Lukhi, Yashkumar Rajeshbhai and Hussain, Ahsan and Jesani, Krunal and Shrestha, Usha and Mittal, Yash and Kochnev, Roman and Kadam, Pritam and Ikram, Mohsin and Moradiya, Harsh Rameshbhai and Arslanian, Alice and Ignatov, Dmitry and Timofte, Radu},
 	booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)},	
 	pages = {3291--3300},
     year={2026}
+}
+
+@article{ABrain.NN-Dataset,
+  title={LEMUR Neural Network Dataset: Towards Seamless AutoML},
+  author={Goodarzi, Arash Torabi and Kochnev, Roman and Khalid, Waleed and Qin, Furui and Uzun, Tolgay Atinc and Dhameliya, Yashkumar Sanjaybhai and Kathiriya, Yash Kanubhai and Bentyn, Zofia Antonina and Ignatov, Dmitry and Timofte, Radu},
+  journal={arXiv preprint arXiv:2504.10552},
+  year={2025}
 }
 ```
 
