@@ -30,6 +30,10 @@ class AgeImages(Dataset):
 
 def loader(transform_fn, task, eval_transform_fn=None):
     rows = read_csv(os.environ["AGE_MANIFEST"])
+    return from_rows(rows, transform_fn, eval_transform_fn)
+
+
+def from_rows(rows, transform_fn, eval_transform_fn=None):
     coverage = audit(rows)
     if coverage["known_subjects_crossing_splits"]:
         raise ValueError("Subject overlap in thesis manifest")
