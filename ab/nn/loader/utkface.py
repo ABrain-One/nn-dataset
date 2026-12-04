@@ -4,18 +4,16 @@ import os
 import math
 import random
 from collections import Counter
+from copy import copy
 
 import torch
 from torch.utils.data import Dataset, Subset
-from datasets import load_dataset
 from torchvision import transforms as T
-from ab.nn.util.Const import data_dir
 
 __norm_mean = (0.485, 0.456, 0.406)
 __norm_dev = (0.229, 0.224, 0.225)
 
 MINIMUM_ACCURACY = 0.01
-_cache_dir = os.path.join(str(data_dir), 'utkface')
 
 
 def _age_bin(age: float) -> int:
@@ -60,11 +58,15 @@ def _stratified_split_indices(ages, train_ratio=0.70, val_ratio=0.10, seed=42):
     return train_idx, val_idx, test_idx
 
 
-def loader(transform_fn, task):
+def loader(transform_fn, task, eval_transform_fn=None):
+    from datasets import load_dataset
+    from ab.nn.util.Const import data_dir
+
+    _cache_dir = os.path.join(str(data_dir), 'utkface')
     transform = transform_fn((__norm_mean, __norm_dev))
     # Validation/checkpoint selection must not reuse random training augmentation.
     # Match the deployed age model's RGB, bilinear 224x224, ImageNet input.
-    evaluation_transform = T.Compose([
+    evaluation_transform = eval_transform_fn((__norm_mean, __norm_dev)) if eval_transform_fn else T.Compose([
         T.Resize((224, 224), interpolation=T.InterpolationMode.BILINEAR),
         T.ToTensor(),
         T.Normalize(__norm_mean, __norm_dev),
@@ -78,7 +80,8 @@ def loader(transform_fn, task):
     )
 
     full_dataset = _UTKFace(dataset, transform=transform)
-    evaluation_dataset = _UTKFace(full_dataset.dataset, transform=evaluation_transform)
+    evaluation_dataset = copy(full_dataset)
+    evaluation_dataset.transform = evaluation_transform
 
     ages = [float(item['age']) for item in full_dataset.dataset]
     train_idx, val_idx, test_idx = _stratified_split_indices(ages, train_ratio=0.70, val_ratio=0.10, seed=42)
