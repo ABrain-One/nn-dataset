@@ -23,7 +23,8 @@ def load_dataset(task, dataset_name, transform_name, transform_dir=None, test_on
     :param test_only: False (default): for loaders with a true test split (Split.TRUE_TEST_LOADERS) a validation set
         is carved out of the training split by ab.nn.util.Split (seeded, stratified, test transform; test set
         unchanged): train_set is the remaining part and the validation set is the attribute val_set of the result.
-        Other datasets keep their train/test sets (val_set None, one log line). True: the loader's result as is.
+        A loader-provided test_set.val_set takes precedence. Other datasets keep their train/test sets
+        (val_set None, one log line). True: the loader's result as is.
     :return: (out_shape, minimum_accuracy, train_set, test_set); by default a Split.LoadedDataset, a 4-tuple that
         also carries val_set.
     """

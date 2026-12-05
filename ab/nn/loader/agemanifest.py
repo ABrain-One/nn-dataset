@@ -49,4 +49,5 @@ def from_rows(rows, transform_fn, eval_transform_fn=None):
                   training if split == "train" else evaluation)
         for split in SPLITS]
     val.held_out_test = test
-    return (1,), 0.01, train, val
+    test.val_set = val
+    return (1,), 0.01, train, test

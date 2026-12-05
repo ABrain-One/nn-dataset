@@ -102,9 +102,12 @@ class LoadedDataset(tuple):
 
 def with_validation(dataset_name, loaded, cap_frac=VAL_CAP_FRACTION, seed=VAL_SEED):
     """A loader's (out_shape, minimum_accuracy, train_set, test_set) as a LoadedDataset: for TRUE_TEST_LOADERS the
-    training split is divided into train and validation (split_train_val); other datasets keep train/test (val_set
-    None) with one log line."""
+    training split is divided into train and validation (split_train_val) unless the loader already provides
+    validation on the test set. Other datasets keep train/test (val_set None) with one log line."""
     out_shape, minimum_accuracy, train_set, test_set = loaded
+    val_set = getattr(test_set, 'val_set', None)
+    if val_set is not None:
+        return LoadedDataset(out_shape, minimum_accuracy, train_set, test_set, val_set)
     if dataset_name not in TRUE_TEST_LOADERS:
         print(f"[val-split] '{dataset_name}' has no true test split: train/test as before, no validation set")
         return LoadedDataset(out_shape, minimum_accuracy, train_set, test_set)

@@ -77,10 +77,10 @@ The report covers expected and observed membership, format, dimensions, decode e
 Use `age-regression_agedb_mae_MobileAgeNet` as the task/dataset/metric/model configuration. The ordinary LEMUR entry point selects the training transform, and the AgeDB loader supplies a deterministic evaluation transform. The following loads the local split views without training or querying the training database:
 
 ```powershell
-& $py -B -c "from ab.nn.util.Loader import load_dataset; _,_,train,val=load_dataset('age-regression','agedb','Resize_ColorJit_Flip_Blur','ab/nn/transform'); print(len(train),len(val),len(val.held_out_test))"
+& $py -B -c "from ab.nn.util.Loader import load_dataset; loaded=load_dataset('age-regression','agedb','Resize_ColorJit_Flip_Blur','ab/nn/transform'); _,_,train,test=loaded; print(len(train),len(loaded.val_set),len(test))"
 ```
 
-Expected sizes are 11,481 / 1,708 / 3,299. Dataset construction is lazy. Use the pixel audit to establish image readability. For the frozen export, keep the default AgeDB evaluation transform: PIL RGB → direct bicubic resize to 224×224 → float32 / 255 → ImageNet normalization → CHW, batched to NCHW. The generic center-crop transform uses different geometry. The output remains bounded to 1–95 years while AgeDB includes older targets. Keep those targets intact. In B2.2 pass `val.held_out_test` to `age_evaluation.predict_split` with the frozen ONNX adapter, then score the resulting path-keyed predictions with the Phase 0 scorer. See the [B2.1 checkpoint and scoring procedure](mobileagenet-b2-1.md).
+Expected sizes are 11,481 / 1,708 / 3,299. Dataset construction is lazy. Use the pixel audit to establish image readability. For the frozen export, keep the default AgeDB evaluation transform: PIL RGB → direct bicubic resize to 224×224 → float32 / 255 → ImageNet normalization → CHW, batched to NCHW. The generic center-crop transform uses different geometry. The output remains bounded to 1–95 years while AgeDB includes older targets. Keep those targets intact. In B2.2 pass the returned `test` dataset to `age_evaluation.predict_split` with the frozen ONNX adapter, then score the resulting path-keyed predictions with the Phase 0 scorer. See the [B2.1 checkpoint and scoring procedure](mobileagenet-b2-1.md).
 
 ### Integration tests
 
