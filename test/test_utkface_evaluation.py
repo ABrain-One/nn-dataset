@@ -16,7 +16,7 @@ class EvaluationPreprocessingTest(unittest.TestCase):
         pixels = np.random.default_rng(42).integers(0, 256, (260, 310, 3), dtype=np.uint8)
         image = Image.fromarray(pixels)
         records = [{"image": image, "age": 25} for _ in range(30)]
-        with patch.object(utkface, "load_dataset", return_value=records), \
+        with patch("datasets.load_dataset", return_value=records), \
                 patch.object(utkface.os, "makedirs"):
             _, _, train, test = utkface.loader(transform, "age-regression")
 

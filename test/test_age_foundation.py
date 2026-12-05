@@ -109,17 +109,22 @@ class AgeFoundationTests(unittest.TestCase):
             env = {"AGE_MANIFEST": str(path), "AGE_IMAGE_ROOT": tmp}
             transforms = Path(__file__).resolve().parents[1] / "ab/nn/transform"
             with patch.dict(os.environ, env):
-                shape, _, train, val = load_dataset("age-regression", "agemanifest",
-                                                     "Resize_ColorJit_Flip_Blur", transforms)
+                loaded = load_dataset("age-regression", "agemanifest", "Resize_ColorJit_Flip_Blur", transforms)
+            shape, _, train, test = loaded
+            val = loaded.val_set
+            self.assertIs(val, test.val_set)
+            self.assertIs(test, val.held_out_test)
+            for name, dataset in (("train", train), ("val", val), ("test", test)):
+                self.assertEqual([r["path"] for r in dataset.rows], [r["path"] for r in rows if r["split"] == name])
             self.assertEqual(shape, (1,))
             self.assertIsInstance(train.transform.transforms[1], T.RandomResizedCrop)
-            for ds in [val, val.held_out_test]:
+            for ds in [val, test]:
                 img, label = ds[0]
                 self.assertEqual(tuple(img.shape), (3, 224, 224))
                 self.assertEqual(label.item(), float(ds.rows[0]["age_years"]))
                 self.assertTrue(torch.equal(img, ds[0][0]))
             model = torch.nn.Sequential(torch.nn.AdaptiveAvgPool2d(1), torch.nn.Flatten(),
                                         torch.nn.Linear(3, 1))
-            predictions = predict_split(model, val.held_out_test, "cpu", batch_size=2)
+            predictions = predict_split(model, test, "cpu", batch_size=2)
             _, report = evaluate(rows, "test", predictions)
-            self.assertEqual(report["n"], len(val.held_out_test))
+            self.assertEqual(report["n"], len(test))

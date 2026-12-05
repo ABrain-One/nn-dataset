@@ -11,11 +11,10 @@ from unittest.mock import Mock, patch
 import numpy as np
 import torch
 from PIL import Image
-from torchvision.transforms import ToTensor
 
 from ab.nn.loader.agemanifest import NORM
 from ab.nn.util import agedb_prepare as prep
-from ab.nn.util.Loader import get_obj
+from ab.nn.util.Loader import load_dataset
 from ab.nn.util.age_evaluation import evaluate, predict_split
 from ab.nn.util.age_manifest import FIELDS, write_csv
 from ab.nn.util.agedb_integrity import near_candidates
@@ -143,8 +142,16 @@ class AgeDBIntegration(unittest.TestCase):
             self.assertEqual(result["images_decoded"], 3)
             self.assertEqual(again["image_inventory_sha256"], result["image_inventory_sha256"])
             with patch.dict(os.environ, AGE_IMAGE_ROOT=str(self.dest), AGE_MANIFEST=str(self.manifest)):
-                _, _, train, val = get_obj("agedb", "loader")(lambda _: ToTensor(), "age-regression")
-                test = val.held_out_test
+                transforms = Path(__file__).resolve().parents[1] / "ab/nn/transform"
+                args = ("age-regression", "agedb", "Resize_ColorJit_Flip_Blur", transforms)
+                loaded = load_dataset(*args)
+                _, _, train, test = loaded
+                val = loaded.val_set
+                self.assertIs(val, test.val_set)
+                self.assertIs(test, val.held_out_test)
+                _, _, _, raw_test = load_dataset(*args, test_only=True)
+                self.assertEqual(raw_test.rows, test.rows)
+                self.assertEqual(raw_test.val_set.rows, val.rows)
                 self.assertEqual([ds.rows for ds in (train,val,test)], [[r] for r in self.rows])
                 self.assertNotEqual(train.transform, val.transform)
                 image, age = test[0]

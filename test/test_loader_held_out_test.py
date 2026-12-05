@@ -14,7 +14,7 @@ class UTKFaceHeldOutTest(unittest.TestCase):
     def setUp(self):
         image = Image.fromarray(np.random.default_rng(42).integers(0, 256, (16, 16, 3), dtype=np.uint8))
         self.records = [{"image": image, "age": a} for a in range(100) for _ in range(4)]
-        with patch.object(utkface, "load_dataset", return_value=self.records), \
+        with patch("datasets.load_dataset", return_value=self.records), \
                 patch.object(utkface.os, "makedirs"):
             self.out = utkface.loader(lambda norm: T.Compose([T.Resize((8, 8)), T.ToTensor()]), "age-regression")
 
