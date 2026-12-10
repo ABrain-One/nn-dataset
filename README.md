@@ -32,7 +32,7 @@ The original open-source version of the <a href='https://github.com/ABrain-One/N
    - [Example: Query and Validate](#example-query-and-validate)
    - [🚀 Get Started: Build Smarter, Train Less](#-get-started-build-smarter-train-less)
 8. [🐳 Docker](#-docker)
-   - [Example of Training LEMUR Neural Network within the AI Linux Container](#example-of-training-lemur-neural-network-within-the-ai-linux-container-linux-host)
+   - [Example of Training  Neural Network within the AI Linux Container](#example-of-training-lemur-neural-network-within-the-ai-linux-container-linux-host)
 9. [Support and Contributing](#support-and-contributing)
 10. [Citation](#citation)
 11. [Licenses](#licenses)
@@ -43,14 +43,14 @@ NN Dataset project provides flexibility for dynamically combining various deep l
 
 ### Statement of Need
 
-Studies of neural network architectures and training procedures repeatedly need the same components: training code, a way to store results together with the model code and settings that produced them, and consistent measurements of accuracy, running time and resource use. LEMUR provides these in one package: a common model interface (each model, data loader, transformation and metric is a single Python file), a shared training pipeline built on PyTorch and Optuna, and a database that stores every epoch's result with its hyperparameters, transformation and hardware context. The records are queryable from Python through the [API](#-api-programmatic-access).
+Studies of neural network architectures and training procedures repeatedly need the same components: training code, a way to store results together with the model code and settings that produced them, and consistent measurements of accuracy, running time and resource use.  provides these in one package: a common model interface (each model, data loader, transformation and metric is a single Python file), a shared training pipeline built on PyTorch and Optuna, and a database that stores every epoch's result with its hyperparameters, transformation and hardware context. The records are queryable from Python through the [API](#-api-programmatic-access).
 
-LEMUR is intended for:
+ is intended for:
 - researchers running comparative studies across many architectures, who need a uniform training and evaluation procedure;
 - AutoML and code-generation systems, such as <a href='https://github.com/ABrain-One/nn-gpt'>NNGPT</a>, that need candidate networks validated programmatically within a search loop;
 - researchers and students who want to reuse existing measurements instead of recomputing them.
 
-Model libraries such as `timm` provide implementations and weights, benchmarks such as NAS-Bench-101/201 provide results for fixed collections of architectures, and experiment trackers such as MLflow or Weights & Biases record runs that users train with their own code. LEMUR combines model code, a shared training and evaluation protocol, and linked, queryable records, and accepts new models as source code. See the [JOSS paper](paper/paper.md) for details.
+Model libraries such as `timm` provide implementations and weights, benchmarks such as NAS-Bench-101/201 provide results for fixed collections of architectures, and experiment trackers such as MLflow or Weights & Biases record runs that users train with their own code.  combines model code, a shared training and evaluation protocol, and linked, queryable records, and accepts new models as source code. See the [JOSS paper](paper/paper.md) for details.
 
 ### Available Modules
 
@@ -111,7 +111,7 @@ Before creating a pull request, run the test suite as described in <a href="CONT
 <p>See more examples of models in <code>/ab/nn/nn</code> and generated statistics in <code>/ab/nn/stat</code>.</p>
 
 <p>
-  The <strong>LEMUR neural network</strong> checkpoints on 
+  The <strong> neural network</strong> checkpoints on 
   <a href="https://huggingface.co/NN-Dataset" target="_blank" rel="noopener noreferrer">
     Hugging Face
   </a>.
@@ -119,7 +119,7 @@ Before creating a pull request, run the test suite as described in <a href="CONT
 
 
 ## Installation or Update of the NN Dataset with pip
-Remove an old version of the LEMUR Dataset and its database:
+Remove an old version of the  Dataset and its database:
 ```bash
 pip uninstall nn-dataset -y
 rm -rf db
@@ -145,7 +145,7 @@ python -m ab.stat.export
 
 - Python 3.10 or newer is required (the CI tests 3.10 and 3.11). All runtime dependencies are listed in <a href='requirements.txt'>requirements.txt</a> and are installed automatically by pip. The `--extra-index-url` only selects the CUDA 13.0 build of PyTorch; on other systems, replace `cu130` with your CUDA version or use `https://download.pytorch.org/whl/cpu`.
 - Training uses an NVIDIA GPU when one is available and otherwise falls back to Apple MPS or the CPU, so small models and the API run on any machine; large studies are practical only on a GPU.
-- **The first import downloads data.** Importing `ab.nn.api` or running `ab.nn.train` opens the LEMUR database `db/ab.nn.db` in the current working directory (in a cloned repository, its root). If the file does not exist, it is built from the statistics in `ab/nn/stat` when that folder is present (a full clone; this takes a while), and otherwise downloaded from the <a href='https://huggingface.co/NN-Dataset/LEMUR_DB'>LEMUR_DB</a> Hugging Face repository as `ab.nn.zst-<version>` (about 225 MB for version 2.2.11) and decompressed to `db/ab.nn.db`, which is larger than the download (the compressed file is removed afterwards).
+- **The first import downloads data.** Importing `ab.nn.api` or running `ab.nn.train` opens the  database `db/ab.nn.db` in the current working directory (in a cloned repository, its root). If the file does not exist, it is built from the statistics in `ab/nn/stat` when that folder is present (a full clone; this takes a while), and otherwise downloaded from the <a href='https://huggingface.co/NN-Dataset/LEMUR_DB'>LEMUR_DB</a> Hugging Face repository as `ab.nn.zst-<version>` (about 225 MB for version 2.2.11) and decompressed to `db/ab.nn.db`, which is larger than the download (the compressed file is removed afterwards).
 - The database file is chosen by the installed package version. If the database of that version has not been published yet, e.g. for a development version installed from GitHub, the download fails with a 404 error; install the stable release from PyPI instead.
 - Datasets are downloaded to `data/` when a pipeline first uses them (e.g. CIFAR-10), and training outputs are written to `out/`.
 
@@ -237,7 +237,7 @@ To list the tasks, models and best accuracies stored in the database from a clon
 
 ## 💻 API: Programmatic Access
 
-The **LEMUR NN Dataset API** (`ab.nn.api`) is the dedicated programmatic interface for both querying validated deep learning experiment data and submitting new neural network configurations for automatic training and archival. It is the essential layer supporting modern AutoML systems, including the NNGPT framework.
+The ** NN Dataset API** (`ab.nn.api`) is the dedicated programmatic interface for both querying validated deep learning experiment data and submitting new neural network configurations for automatic training and archival. It is the essential layer supporting modern AutoML systems, including the NNGPT framework.
 
 ### Why the API is Important
 
@@ -305,7 +305,7 @@ The second call downloads CIFAR-10 to `data/` and trains on a GPU if one is avai
 
 #### 🚀 Get Started: Build Smarter, Train Less
 
-The LEMUR API is designed for artificial agents, as well as for students and scientists. Using `data()`, provides immediate access to **validated performance data derived from extensive computations**. Instead of dedicating weeks of expensive hardware time to replicate known results or blindly test configurations, you can now:
+The  API is designed for artificial agents, as well as for students and scientists. Using `data()`, provides immediate access to **validated performance data derived from extensive computations**. Instead of dedicating weeks of expensive hardware time to replicate known results or blindly test configurations, you can now:
 1.  **Data Access Scale:** Instantly retrieve performance benchmarks validated across a **large quantity** of diverse architectural and hyperparameter configurations.
 2.  **Focus on Generation:** Use `check_nn()` to automate the validation of your new, unique architectures.
 3.  **Computational Efficiency:** Prioritize allocation of high-cost computational resources (GPU/TPU) exclusively toward training novel architectures.
@@ -316,7 +316,7 @@ The LEMUR API is designed for artificial agents, as well as for students and sci
 
 All versions of this project are compatible with <a href='https://hub.docker.com/r/abrainone/ai-linux' target='_blank'>AI Linux</a> and can be seamlessly executed within the AI Linux Docker container.
 
-#### Example of training LEMUR neural network within the AI Linux container (Linux host)
+#### Example of training  neural network within the AI Linux container (Linux host)
 
 Installing the latest version of the project from GitHub
 ```bash
@@ -339,7 +339,7 @@ If recently added dependencies are missing in the <a href='https://hub.docker.co
 
 ## Citation
 
-If you find the LEMUR Neural Network Dataset to be useful for your research, please consider citing our articles <a target='_blank' href='https://arxiv.org/pdf/2504.10552'>NN Dataset</a> and <a target='_blank' href='https://openaccess.thecvf.com/content/CVPR2026W/CVPR-NAS26/papers/Uzun_LEMUR_2_Unlocking_Neural_Network_Diversity_for_AI_CVPRW_2026_paper.pdf'>LEMUR 2</a>:
+If you find the  Neural Network Dataset to be useful for your research, please consider citing our articles <a target='_blank' href='https://arxiv.org/pdf/2504.10552'>NN Dataset</a> and <a target='_blank' href='https://openaccess.thecvf.com/content/CVPR2026W/CVPR-NAS26/papers/Uzun_LEMUR_2_Unlocking_Neural_Network_Diversity_for_AI_CVPRW_2026_paper.pdf'> 2</a>:
 ```bibtex
 @InProceedings{ABrain.LEMUR2,
 	title={{LEMUR} 2: Unlocking Neural Network Diversity for {AI}},
@@ -350,7 +350,7 @@ If you find the LEMUR Neural Network Dataset to be useful for your research, ple
 }
 
 @article{ABrain.NN-Dataset,
-  title={LEMUR Neural Network Dataset: Towards Seamless AutoML},
+  title={{LEMUR} Neural Network Dataset: Towards Seamless {AutoML}},
   author={Goodarzi, Arash Torabi and Kochnev, Roman and Khalid, Waleed and Qin, Furui and Uzun, Tolgay Atinc and Dhameliya, Yashkumar Sanjaybhai and Kathiriya, Yash Kanubhai and Bentyn, Zofia Antonina and Ignatov, Dmitry and Timofte, Radu},
   journal={arXiv preprint arXiv:2504.10552},
   year={2025}
