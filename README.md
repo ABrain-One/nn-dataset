@@ -339,7 +339,8 @@ If recently added dependencies are missing in the <a href='https://hub.docker.co
 
 ## Citation
 
-If you find the  Neural Network Dataset to be useful for your research, please consider citing our articles <a target='_blank' href='https://arxiv.org/pdf/2504.10552'>NN Dataset</a> and <a target='_blank' href='https://openaccess.thecvf.com/content/CVPR2026W/CVPR-NAS26/papers/Uzun_LEMUR_2_Unlocking_Neural_Network_Diversity_for_AI_CVPRW_2026_paper.pdf'> 2</a>:
+If you find the  Neural Network Dataset to be useful for your research, please consider citing our articles <a target='_blank' href='https://arxiv.org/pdf/2504.10552'>NN Dataset</a> and <a target='_blank' href='https://openaccess.thecvf.com/content/CVPR2026W/CVPR-NAS26/papers/Uzun_LEMUR_2_Unlocking_Neural_Network_Diversity_for_AI_CVPRW_2026_paper.pdf'>NN Dataset 2</a>:
+
 ```bibtex
 @InProceedings{ABrain.LEMUR2,
 	title={{LEMUR} 2: Unlocking Neural Network Diversity for {AI}},
@@ -356,6 +357,7 @@ If you find the  Neural Network Dataset to be useful for your research, please c
   year={2025}
 }
 ```
+
 
 ## Licenses
 
