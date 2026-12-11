@@ -77,14 +77,14 @@ python3 -m venv .venv
 python -m pip install --upgrade pip
 ```
 
-It is assumed that CUDA 13.0 is installed; otherwise, consider replacing 'cu130' with the appropriate version. Some neural network training tasks require GPUs with at least 24 GB of memory.
+It is assumed that CUDA 13.2 is installed; otherwise, consider replacing 'cu132' with the appropriate version. Some neural network training tasks require GPUs with at least 24 GB of memory.
 
 ## Environment for NN Dataset Contributors
 ### Pip package manager
 Create a virtual environment, activate it, and run the following command to install all the project dependencies:
 ```bash
 python -m pip install --upgrade pip
-pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu132
 ```
 
 ## Contribution
@@ -126,15 +126,15 @@ rm -rf db
 ```
 Installing the stable version:
 ```bash
-pip install --no-cache-dir nn-dataset --upgrade --extra-index-url https://download.pytorch.org/whl/cu130
+pip install --no-cache-dir nn-dataset --upgrade --extra-index-url https://download.pytorch.org/whl/cu132
 ```
 Installing from GitHub to get the most recent code and statistics updates:
 ```bash
-pip install git+https://github.com/ABrain-One/nn-dataset --upgrade --force --extra-index-url https://download.pytorch.org/whl/cu130
+pip install git+https://github.com/ABrain-One/nn-dataset --upgrade --force --extra-index-url https://download.pytorch.org/whl/cu132
 ```
 Adding functionality to export data to Excel files and generate plots for <a href='https://github.com/ABrain-One/nn-stat'>analyzing neural network performance</a>:
 ```bash
-pip install nn-dataset[stat] --upgrade --extra-index-url https://download.pytorch.org/whl/cu130
+pip install nn-dataset[stat] --upgrade --extra-index-url https://download.pytorch.org/whl/cu132
 ```
 and export/generate (the `ab.stat` module is provided by the <a href='https://github.com/ABrain-One/nn-stat'>nn-stat</a> package installed by this extra):
 ```bash
@@ -143,7 +143,7 @@ python -m ab.stat.export
 
 ### Requirements, Network Access and Disk Space
 
-- Python 3.10 or newer is required (the CI tests 3.10 and 3.11). All runtime dependencies are listed in <a href='requirements.txt'>requirements.txt</a> and are installed automatically by pip. The `--extra-index-url` only selects the CUDA 13.0 build of PyTorch; on other systems, replace `cu130` with your CUDA version or use `https://download.pytorch.org/whl/cpu`.
+- Python 3.10 or newer is required (the CI tests 3.10 and 3.11). All runtime dependencies are listed in <a href='requirements.txt'>requirements.txt</a> and are installed automatically by pip. The `--extra-index-url` only selects the CUDA 13.2 build of PyTorch; on other systems, replace `cu132` with your CUDA version or use `https://download.pytorch.org/whl/cpu`.
 - Training uses an NVIDIA GPU when one is available and otherwise falls back to Apple MPS or the CPU, so small models and the API run on any machine; large studies are practical only on a GPU.
 - **The first import downloads data.** Importing `ab.nn.api` or running `ab.nn.train` opens the  database `db/ab.nn.db` in the current working directory (in a cloned repository, its root). If the file does not exist, it is built from the statistics in `ab/nn/stat` when that folder is present (a full clone; this takes a while), and otherwise downloaded from the <a href='https://huggingface.co/NN-Dataset/LEMUR_DB'>LEMUR_DB</a> Hugging Face repository as `ab.nn.zst-<version>` (about 225 MB for version 2.2.11) and decompressed to `db/ab.nn.db`, which is larger than the download (the compressed file is removed afterwards).
 - The database file is chosen by the installed package version. If the database of that version has not been published yet, e.g. for a development version installed from GitHub, the download fails with a 404 error; install the stable release from PyPI instead.
