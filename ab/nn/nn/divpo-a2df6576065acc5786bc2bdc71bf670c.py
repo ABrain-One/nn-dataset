@@ -1,0 +1,69 @@
+import torch
+import torch.nn as nn
+
+def supported_hyperparameters():
+    return {'lr', 'momentum'}
+
+class Net(nn.Module):
+    def __init__(self, in_shape, out_shape, prm, device):
+        super().__init__()
+        self.device = device
+        self.conv1 = nn.Conv2d(in_shape[1], 32, kernel_size=3, stride=1, padding=1)
+        self.relu = nn.ReLU(inplace=True)
+        self.maxpool = nn.MaxPool2d(kernel_size=2, stride=2)
+        self.layer1 = self._make_layer(32, 32, 2)
+        self.layer2 = self._make_layer(32, 64, 2, stride=2)
+        self.dropout1 = nn.Dropout(p=prm.get('dropout', 0.0))
+        self.layer3 = self._make_layer(64, 128, 2, stride=2)
+        self.dropout2 = nn.Dropout(p=prm.get('dropout', 0.0))
+        self.avgpool = nn.AdaptiveAvgPool2d((6, 6))
+        self.fc = nn.Linear(128 * 6 * 6, 10)
+
+        self.to(device)
+
+        num_classes = out_shape[0]
+        self.criterion = nn.CrossEntropyLoss()
+        self.optimizer = torch.optim.SGD(
+            self.parameters(),
+            lr=prm.get('lr', 0.02),
+            momentum=prm.get('momentum', 0.9),
+        )
+
+    def _make_layer(self, inplanes, planes, blocks, stride=1):
+        layers = [nn.Conv2d(inplanes, planes, kernel_size=3, stride=stride, padding=1, bias=False)]
+        layers += [nn.BatchNorm2d(planes), nn.ReLU(inplace=True)]
+        return nn.Sequential(*layers)
+
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.relu(x)
+        x = self.maxpool(x)
+        x = self.layer1(x)
+        x = self.dropout1(x)
+        x = self.layer2(x)
+        x = self.dropout2(x)
+        x = self.layer3(x)
+        x = self.avgpool(x)
+        x = torch.flatten(x, 1)
+        out = self.fc(x)
+        return out
+
+    def train_setup(self, prm):
+        self.to(self.device)
+        self.optimizer = torch.optim.SGD(
+            self.parameters(),
+            lr=prm.get('lr', 0.02),
+            momentum=prm.get('momentum', 0.9),
+        )
+        self.criterion = nn.CrossEntropyLoss()
+
+    def learn(self, train_data):
+        self.train()
+        for data, target in train_data:
+            data, target = data.to(self.device), target.to(self.device)
+            self.optimizer.zero_grad()
+            output = self(data)
+            loss = self.criterion(output, target)
+            loss.backward()
+            nn.utils.clip_grad_norm_(self.parameters(), 3)
+            self.optimizer.step()

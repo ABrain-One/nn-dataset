@@ -1,0 +1,96 @@
+import torch
+import torch.nn as nn
+
+def supported_hyperparameters():
+    return {'lr', 'momentum'}
+
+class SimpleBlock(nn.Module):
+    expansion = 1
+    
+    def __init__(self, in_planes, planes, stride=1):
+        super(SimpleBlock, self).__init__()
+        self.conv1 = nn.Conv2d(in_planes, planes, kernel_size=3, stride=stride, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(planes)
+        self.relu = nn.ReLU(inplace=True)
+        
+        self.conv2 = nn.Conv2d(planes, planes * self.expansion, kernel_size=3, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(planes * self.expansion)
+
+        if stride != 1 or in_planes != planes * self.expansion:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_planes, planes * self.expansion, kernel_size=1, stride=stride, bias=False),
+                nn.BatchNorm2d(planes * self.expansion)
+            )
+            
+    def forward(self, x):
+        out = self.conv1(x)
+        out = self.bn1(out)
+        out = self.relu(out)
+        
+        out = self.conv2(out)
+        out = self.bn2(out)
+        
+        out += self.shortcut(x) if hasattr(self, 'shortcut') else x
+        out = self.relu(out)
+        
+        return out
+
+class Net(nn.Module):
+    def __init__(self, in_shape: tuple[int, int, int], out_shape: tuple[int], 
+                 prm: dict[str, float], device: torch.device | None = None) -> None:
+        super().__init__()
+        self.in_channels = in_channels = in_shape[1]
+        self.num_classes = num_classes = out_shape[0]
+        self.base_width = 64
+        self.layer0 = nn.Conv2d(in_channels, self.base_width, kernel_size=7, stride=2, padding=3, bias=False)
+        self.bn0 = nn.BatchNorm2d(self.base_width)
+        self.relu = nn.ReLU(inplace=True)
+        self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
+        self.layer1 = self._make_layer(64, 64, 2, stride=1)
+        self.layer2 = self._make_layer(64, 128, 2, stride=2)
+        self.layer3 = self._make_layer(128, 256, 2, stride=2)
+        self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
+        self.fc = nn.Linear(256 * SimpleBlock.expansion, num_classes)
+        
+        self.device = device
+        self.prm = prm
+        
+    @staticmethod
+    def _make_layer(in_planes: int, planes: int, blocks: int, stride: int = 1) -> nn.Sequential:
+        strides = [stride] + [1]*(blocks-1)
+        layers = []
+        for stride in strides:
+            layers.append(SimpleBlock(in_planes, planes, stride))
+            in_planes = planes * SimpleBlock.expansion
+        return nn.Sequential(*layers)
+
+    def train_setup(self, prm: dict[str, float]) -> None:
+        self.to(self.device)
+        self.criterion = nn.CrossEntropyLoss().to(self.device)
+        self.optimizer = torch.optim.SGD(self.parameters(), lr=prm["lr"], momentum=prm["momentum"])
+    
+    def learn(self, dataloader: torch.utils.data.DataLoader) -> None:
+        self.train()
+        running_loss = 0.0
+        for images, labels in dataloader:
+            images, labels = images.to(self.device), labels.to(self.device)
+            self.optimizer.zero_grad()
+            outputs = self(images)
+            loss = self.criterion(outputs, labels)
+            loss.backward()
+            self.optimizer.step()
+            running_loss += loss.item()
+        print(f"Training Loss: {running_loss / len(dataloader)}")
+        
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = self.layer0(x)
+        x = self.bn0(x)
+        x = self.relu(x)
+        x = self.maxpool(x)
+        x = self.layer1(x)
+        x = self.layer2(x)
+        x = self.layer3(x)
+        x = self.avgpool(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
+        return x
